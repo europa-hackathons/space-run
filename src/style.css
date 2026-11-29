@@ -322,3 +322,422 @@ body[data-phase='results'] .corner {
   top: auto;
   bottom: calc(env(safe-area-inset-bottom) + 14px);
 }
+
+/* ---------- Iteration 2: pilot select, shop, dialog, hand cursor ---------- */
+.screen h1.small {
+  font-size: clamp(24px, 6vmin, 60px);
+}
+
+/* The pilot select screen shows the 3D pilots and ships behind it, so keep it see-through. */
+.screen-clear {
+  background: linear-gradient(rgba(4, 5, 13, 0.75), rgba(4, 5, 13, 0) 30%, rgba(4, 5, 13, 0) 55%, rgba(4, 5, 13, 0.8));
+  justify-content: space-between;
+  padding-block: 9vh 6vh;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3vmin;
+}
+
+.cta.alt {
+  border-color: #7dff6a;
+  background: rgba(125, 255, 106, 0.14);
+  animation: none;
+}
+
+.pilots,
+.parts {
+  display: grid;
+  gap: 2.5vmin;
+  width: min(100%, 1100px);
+}
+
+.pilots {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.parts {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .parts {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.pilot-card,
+.part-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1vmin;
+  min-width: 0;
+  padding: 2vmin 1.5vmin;
+  font: inherit;
+  color: var(--text);
+  background: rgba(10, 14, 30, 0.72);
+  border: 3px solid rgba(232, 238, 255, 0.35);
+  border-radius: 18px;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s, background 0.12s;
+}
+
+.pilot-card img {
+  width: min(100%, 22vmin);
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.pilot-card span {
+  font-size: clamp(16px, 4vmin, 36px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.pilot-card.chosen {
+  border-color: var(--accent);
+}
+
+.part-icon {
+  font-size: clamp(26px, 7vmin, 60px);
+  line-height: 1.1;
+}
+
+.part-card b {
+  font-size: clamp(14px, 2.8vmin, 26px);
+}
+
+.part-card small {
+  color: var(--dim);
+  font-size: clamp(11px, 1.9vmin, 17px);
+  min-height: 2.4em;
+}
+
+.part-card em {
+  font-style: normal;
+  font-weight: 700;
+  font-size: clamp(13px, 2.4vmin, 22px);
+  color: #ffd45a;
+}
+
+.part-card.owned {
+  border-color: #7dff6a;
+  cursor: default;
+}
+
+.part-card.owned em {
+  color: #7dff6a;
+}
+
+.part-card.locked {
+  opacity: 0.55;
+}
+
+.part-card.shake {
+  animation: shake 0.35s;
+}
+
+@keyframes shake {
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+.big-points {
+  font-size: clamp(22px, 5vmin, 46px);
+  font-weight: 700;
+  color: #ffd45a;
+}
+
+#results-earned {
+  color: #7dff6a;
+}
+
+.pilot-card:hover,
+.part-card:not(.owned):hover,
+.pilot-card:focus-visible,
+.part-card:focus-visible,
+.cta:focus-visible,
+.hand-hover {
+  outline: none;
+  border-color: #fff !important;
+  background: rgba(58, 160, 255, 0.3);
+  transform: scale(1.04);
+}
+
+.dialog {
+  background: rgba(4, 5, 13, 0.82);
+  z-index: 8;
+}
+
+.dialog-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4vmin;
+  max-width: min(92vw, 720px);
+  padding: 5vmin;
+  background: rgba(10, 14, 30, 0.95);
+  border: 3px solid var(--accent);
+  border-radius: 22px;
+}
+
+.dialog-text {
+  font-size: clamp(18px, 4.2vmin, 38px);
+  font-weight: 700;
+}
+
+.dialog .cta {
+  min-width: 26vmin;
+  font-size: clamp(20px, 5vmin, 44px);
+  animation: none;
+}
+
+.hud-pilot {
+  width: 1.9em;
+  height: 1.9em;
+  margin-right: 0.5em;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: rgba(10, 14, 30, 0.7);
+  border: 2px solid rgba(232, 238, 255, 0.4);
+  object-fit: cover;
+}
+
+/* The dot that follows the player's hand, with a ring that fills while it rests on a button. */
+#hand-cursor {
+  --progress: 0;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+#hand-cursor::before {
+  content: '';
+  position: absolute;
+  left: -5vmin;
+  top: -5vmin;
+  width: 10vmin;
+  height: 10vmin;
+  border-radius: 50%;
+  background: conic-gradient(#7dff6a calc(var(--progress) * 360deg), rgba(232, 238, 255, 0.28) 0);
+  -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%);
+  mask: radial-gradient(circle, transparent 58%, #000 60%);
+}
+
+#hand-cursor::after {
+  content: '';
+  position: absolute;
+  left: -1.6vmin;
+  top: -1.6vmin;
+  width: 3.2vmin;
+  height: 3.2vmin;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 3vmin 1vmin rgba(58, 160, 255, 0.9);
+}
+
+/* Buttons are bigger in camera mode, so a hand can rest on them. */
+body.mode-camera .cta {
+  padding: 1em 2em;
+  font-size: clamp(18px, 4vmin, 34px);
+}
+
+/* The results screen's main button is now shown in camera mode too. */
+body.mode-camera #screen-results .cta {
+  display: inline-block !important;
+}
+
+.screen h1 {
+  text-transform: uppercase;
+}
+
+/* Pilot select: each card is a tall see-through frame around the 3D pilot and ship, so it is easy to hit. */
+#screen-select .pilots {
+  flex: 1;
+  margin-block: 2vh;
+  align-items: stretch;
+}
+
+#screen-select .pilot-card {
+  justify-content: flex-end;
+  background: rgba(10, 14, 30, 0.12);
+}
+
+#screen-select .pilot-card img {
+  display: none;
+}
+
+#screen-select .pilot-card.hand-hover,
+#screen-select .pilot-card:hover,
+#screen-select .pilot-card:focus-visible {
+  background: rgba(58, 160, 255, 0.16);
+  transform: none;
+}
+
+/* Start screen: Shop and New player sit side by side under the mode options. */
+#screen-start .row .cta {
+  margin-top: 0;
+}
+
+/* The hand dot grows a little while it is holding a button, so it is clear the hold has started. */
+#hand-cursor::after {
+  transition: transform 0.15s, background 0.15s;
+}
+
+#hand-cursor.on-button::after {
+  transform: scale(1.35);
+  background: #7dff6a;
+}
+
+/* Camera mode: asks the player to step back when they stand too close. Shown over menus and play. */
+#too-close {
+  position: absolute;
+  left: 50%;
+  top: 3%;
+  transform: translateX(-50%);
+  z-index: 15;
+  max-width: 92vw;
+  padding: 0.6em 1.2em;
+  font-size: clamp(18px, 4.2vmin, 40px);
+  font-weight: 700;
+  text-align: center;
+  color: #fff;
+  background: rgba(200, 40, 55, 0.92);
+  border: 3px solid #fff;
+  border-radius: 18px;
+  pointer-events: none;
+  animation: nudge 1.2s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  50% { transform: translateX(-50%) scale(1.05); }
+}
+
+.cta.secondary.on {
+  border-color: #7dff6a;
+  color: #7dff6a;
+}
+
+/* The camera-mode Start button is a real button now, so let it show. */
+body.mode-camera #screen-start .mode.cam-only .cta {
+  display: inline-block !important;
+}
+
+/* ---------- Score to beat of the day ---------- */
+.record-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  margin: 0;
+  font-size: clamp(15px, 3.2vmin, 28px);
+  font-weight: 700;
+  color: #ffd45a;
+}
+
+.record-line .label {
+  margin: 0;
+  color: #ffd45a;
+  opacity: 0.8;
+}
+
+.record-pilot {
+  width: 1.8em;
+  height: 1.8em;
+  border-radius: 50%;
+  border: 2px solid #ffd45a;
+  background: rgba(10, 14, 30, 0.7);
+  object-fit: cover;
+}
+
+/* In play: under the timer. */
+#hud-record {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + clamp(40px, 7.5vmin, 70px));
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(12px, 2.3vmin, 20px);
+  text-shadow: 0 0 10px rgba(255, 212, 90, 0.5);
+  pointer-events: none;
+}
+
+body:not([data-phase='playing']) #hud-record {
+  display: none;
+}
+
+#record-banner {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  transform: translateX(-50%);
+  z-index: 12;
+  white-space: nowrap;
+  font-size: clamp(26px, 8vmin, 84px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffd45a;
+  text-shadow: 0 0 30px rgba(255, 212, 90, 0.9), 0 0 6px #000;
+  pointer-events: none;
+  animation: pop-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both, glow 0.7s ease-in-out infinite alternate;
+}
+
+.top-runner {
+  font-size: clamp(24px, 7vmin, 72px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffd45a;
+  text-shadow: 0 0 30px rgba(255, 212, 90, 0.9);
+  animation: pop-in 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) 1.2s both, glow 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes pop-in {
+  from { opacity: 0; scale: 0.3; }
+  to { opacity: 1; scale: 1; }
+}
+
+@keyframes glow {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.35); }
+}
+
+#confetti {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 30;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #record-banner,
+  .top-runner {
+    animation: none;
+  }
+}
+
+/* "New player" stands out, so the next kid at the party can find it. */
+.cta.new-player {
+  margin-top: 0;
+  border-color: #ff9d2e;
+  background: rgba(255, 157, 46, 0.16);
+  animation: none;
+}
+
+#screen-results .row .cta {
+  margin-top: 0;
+}
+
+/* Long titles such as "SHIP DESTROYED" must fit the width of narrow or small windows. */
+.screen h1 {
+  max-width: 100%;
+  font-size: clamp(26px, min(9vmin, 7.2vw), 96px);
+}

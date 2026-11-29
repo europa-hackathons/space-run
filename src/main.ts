@@ -1,31 +1,17 @@
 import { CameraControl } from './camera';
+import { Confetti } from './confetti';
 import { CONFIG as C } from './config';
-import { createGame, score, setAssist, timeLeft, update } from './game';
+import { createGame, score, setAssist, setLoadout, timeLeft, update } from './game';
 import { Hud } from './hud';
+import { Menu } from './menu';
+import { addPoints, loadProfile, loadoutFor, newProfile, saveProfile } from './profile';
 import { bind, initLanguage } from './i18n';
 import { Input } from './input';
 import { Music } from './music';
 import { loadModels } from './render/models';
 import { Renderer } from './render/renderer';
+import { afterRound, beats, dayOf, loadRecord, saveRecord } from './record';
 import { Sfx } from './sfx';
-
-const BEST_KEY = 'space-run-best';
-
-function loadBest(): number {
-  try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveBest(best: number): void {
-  try {
-    localStorage.setItem(BEST_KEY, String(best));
-  } catch {
-    // Storage can be unavailable (private mode); the game still works without it.
-  }
-}
 
 initLanguage();
 
@@ -38,17 +24,87 @@ document.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('button:not(.touch-btn)')) sfx.play('click');
 });
 const hud = new Hud(input.isTouch);
-const state = createGame(loadBest());
+const profile = loadProfile();
+/** Today's score to beat on this device, shared by every player. */
+let record = loadRecord();
+const confetti = new Confetti();
+const state = createGame(record.score, loadoutFor(profile));
 const renderer = new Renderer(document.getElementById('scene') as HTMLCanvasElement, await loadModels());
 
-if (import.meta.env.DEV) Object.assign(window, { game: state, music });
+
+/** Applies the player's pilot and parts to the ship, the rules and the HUD. */
+function applyProfile(): void {
+  setLoadout(state, loadoutFor(profile));
+  renderer.setPilot(profile.pilot, profile.parts);
+  const portrait = document.getElementById('hud-pilot') as HTMLImageElement;
+  portrait.classList.toggle('hidden', profile.pilot === null);
+  if (profile.pilot) portrait.src = `${import.meta.env.BASE_URL}images/pilot-${profile.pilot}.png`;
+  saveProfile(profile);
+}
+
+const spaced = (n: number) => n.toLocaleString('en-US').replace(/,/g, ' ');
+
+/** Shows today's score to beat, and who holds it, wherever it appears. Hidden until someone has scored. */
+function showRecord(): void {
+  for (const line of document.querySelectorAll<HTMLElement>('.record-line')) {
+    line.classList.toggle('hidden', record.score <= 0);
+    line.querySelector('.record-score')!.textContent = spaced(record.score);
+    const face = line.querySelector<HTMLImageElement>('.record-pilot');
+    if (face) {
+      face.classList.toggle('hidden', record.pilot === null);
+      if (record.pilot) face.src = `${import.meta.env.BASE_URL}images/pilot-${record.pilot}.png`;
+    }
+  }
+}
+showRecord();
+
+/** The score to beat when the current round began, and whether this round has passed it yet. */
+let recordAtStart = record;
+let passedRecord = false;
+let bannerUntil = 0;
+const recordBanner = document.getElementById('record-banner')!;
+
+/** Set when a menu choice should start a round on the next frame. */
+let startRequested = false;
+
+const menu = new Menu({
+  profile,
+  onPilot(pilot) {
+    profile.pilot = pilot;
+    applyProfile();
+    sfx.play('pilot-select');
+    startRequested = true;
+  },
+  onBought() {
+    applyProfile();
+    sfx.play('purchase');
+  },
+  onRefused() {
+    sfx.play('denied');
+  },
+  onHover() {
+    sfx.play('hover');
+  },
+  onNewPlayer() {
+    Object.assign(profile, newProfile());
+    applyProfile();
+    // Straight to the pilot line-up: the next thing a new player does is choose who to be.
+    menu.show('select');
+  },
+});
+applyProfile();
+menu.refresh();
+
+if (import.meta.env.DEV) Object.assign(window, { game: state, music, profile, menu });
 
 // Camera mode: the player steers with their body in front of a webcam.
 const preview = document.getElementById('cam-preview') as HTMLCanvasElement;
 const camera = new CameraControl(preview);
 const cameraButton = document.getElementById('btn-camera') as HTMLButtonElement;
 const cameraStatus = document.getElementById('camera-status')!;
-const autoFire = document.getElementById('opt-autofire') as HTMLInputElement;
+const autoFireButton = document.getElementById('btn-autofire') as HTMLButtonElement;
+const tooCloseBanner = document.getElementById('too-close')!;
+let autoFire = false;
 
 function useButtons(): void {
   camera.stop();
@@ -66,7 +122,7 @@ async function useCamera(): Promise<void> {
   try {
     await camera.start();
     input.camera = camera;
-    input.autoFire = autoFire.checked;
+    input.autoFire = autoFire;
     setAssist(state, C.bodyControl.speedScale, C.bodyControl.hitScale);
     document.body.classList.add('mode-camera');
     preview.classList.remove('hidden');
@@ -84,18 +140,18 @@ async function useCamera(): Promise<void> {
 if (CameraControl.supported) cameraButton.addEventListener('click', () => void useCamera());
 else cameraButton.classList.add('hidden');
 document.getElementById('btn-buttons')!.addEventListener('click', useButtons);
-autoFire.addEventListener('change', () => {
-  input.autoFire = autoFire.checked;
+autoFireButton.addEventListener('click', () => {
+  autoFire = !autoFire;
+  input.autoFire = autoFire;
+  bind(autoFireButton, autoFire ? 'autoFireOn' : 'autoFireOff');
+  autoFireButton.classList.toggle('on', autoFire);
 });
 
 let last = performance.now();
-let savedBest = state.best;
 let phase = state.phase;
 let resultsAt = 0;
 let wasPaused = false;
-let wasCharging = false;
 let lastSecond = -1;
-let bestBeforeRound = state.best;
 
 function frame(now: number): void {
   // Ask for the next frame first, so an unexpected error in one frame can never freeze the game.
@@ -105,10 +161,23 @@ function frame(now: number): void {
 
   camera.update(now, dt);
   const inp = input.read();
-  // Ignore confirm briefly after a round ends, so a held button or raised hands do not skip the results.
-  if (state.phase === 'results' && now - resultsAt < 1000) inp.confirm = false;
-  // A round started by raising both hands also sets where "centre" is for this player.
-  if (camera.active && inp.confirm && state.phase !== 'playing') camera.calibrate();
+  // Enter, or a press on a main button (by mouse, touch or the hand pointer). What it does depends on the screen.
+  let confirm = inp.confirm;
+  inp.confirm = false;
+  // Ignore it briefly after a round ends, so a held button or raised hands do not skip the results.
+  if (state.phase === 'results' && now - resultsAt < 1000) confirm = false;
+  if (confirm && state.phase !== 'playing') {
+    if (menu.dialogOpen || menu.screen === 'select' || menu.screen === 'shop') menu.activateFocused();
+    else if (menu.screen === 'start' && profile.pilot === null) menu.show('select');
+    else startRequested = true;
+  }
+  if (startRequested && state.phase !== 'playing') {
+    startRequested = false;
+    inp.confirm = true;
+    // Starting a round also sets where "centre" is for this player in camera mode.
+    if (camera.active) camera.calibrate();
+  }
+  menu.updateCursor(camera.active && state.phase !== 'playing' ? camera.body : null, dt);
 
   // In camera mode, pause while nobody is in view.
   const paused = camera.active && state.phase === 'playing' && !camera.tracked;
@@ -120,6 +189,7 @@ function frame(now: number): void {
       if (e.type === 'fired') sfx.play('fire');
       else if (e.type === 'alienDestroyed') sfx.play('alien-destroyed');
       else if (e.type === 'shipHit') sfx.play('ship-hit');
+      else if (e.type === 'shieldBroken') sfx.play('shield-break');
       else sfx.play('bullet-blocked');
     }
   }
@@ -128,9 +198,7 @@ function frame(now: number): void {
   // Sounds that follow the state of the game rather than a single event.
   if (paused && !wasPaused) sfx.play('player-lost');
   wasPaused = paused;
-  const charging = camera.active && state.phase !== 'playing' && camera.holdProgress > 0;
-  if (charging && !wasCharging) sfx.play('charge');
-  wasCharging = charging;
+  tooCloseBanner.classList.toggle('hidden', !(camera.active && camera.tooClose));
   const second = Math.ceil(timeLeft(state));
   if (state.phase === 'playing' && second !== lastSecond && second <= 10 && second > 0) sfx.play('countdown');
   lastSecond = second;
@@ -140,22 +208,51 @@ function frame(now: number): void {
   if (state.phase !== phase) {
     phase = state.phase;
     if (phase === 'playing') {
-      bestBeforeRound = state.best === score(state) ? 0 : state.best;
+      record = loadRecord(); // also starts a fresh day if the date has changed
+      recordAtStart = record;
+      passedRecord = false;
+      showRecord();
+      document.getElementById('results-record')!.classList.add('hidden');
       music.start();
       sfx.play('round-start');
+      menu.show('none');
     }
     if (phase === 'results') {
       resultsAt = now;
       music.stop();
+      const earned = score(state);
+      addPoints(profile, earned);
+      saveProfile(profile);
+      document.getElementById('results-earned')!.textContent = earned > 0 ? `(+${earned})` : '';
+      menu.show('results');
       sfx.play(state.lives <= 0 ? 'ship-destroyed' : 'round-complete');
-      if (score(state) > bestBeforeRound && score(state) > 0) window.setTimeout(() => sfx.play('new-best'), 1800);
+      // A new score to beat: save it, and celebrate once the end-of-round sound has had its moment.
+      const topRunner = beats(earned, recordAtStart);
+      record = afterRound(recordAtStart, earned, profile.pilot, dayOf(new Date()));
+      saveRecord(record);
+      showRecord();
+      document.getElementById('results-record')!.classList.toggle('hidden', !topRunner);
+      if (topRunner) {
+        window.setTimeout(() => {
+          sfx.play('record-fanfare');
+          confetti.burst();
+        }, 1200);
+        window.setTimeout(() => confetti.burst(120), 2400);
+      }
     }
   }
-  if (state.best !== savedBest) {
-    savedBest = state.best;
-    saveBest(savedBest);
+
+  // Mid-round: the moment the player passes the score to beat.
+  if (state.phase === 'playing' && !passedRecord && recordAtStart.score > 0 && score(state) > recordAtStart.score) {
+    passedRecord = true;
+    bannerUntil = now + 2800;
+    sfx.play('new-best');
+    confetti.burst(70);
   }
+  recordBanner.classList.toggle('hidden', !(state.phase === 'playing' && now < bannerUntil));
   hud.update(state);
+  const selecting = menu.screen === 'select';
+  renderer.showcase(selecting, selecting ? menu.pilotFrames() : []);
   renderer.render(state, paused ? 0 : dt);
 }
 

@@ -8,7 +8,7 @@ const BONES: [number, number][] = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 
 
 /**
  * Webcam body tracking. Video is processed on this device only; nothing is recorded or sent anywhere.
- * Steering follows the middle of the shoulders, a raised hand fires, and both hands held up confirms.
+ * Steering follows the middle of the shoulders and a raised hand fires.
  */
 export class CameraControl {
   active = false;
@@ -30,9 +30,9 @@ export class CameraControl {
   private failures = 0;
   private lastSeen = -Infinity;
   private centerX = 0.5;
-  private bothUpSince: number | null = null;
-  private armed = true;
-  private confirmPulse = false;
+  /** True while the player stands too close for their arms to fit in the picture. */
+  tooClose = false;
+  private closeSince: number | null = null;
 
   constructor(private readonly preview: HTMLCanvasElement) {
     this.ctx = preview.getContext('2d')!;
@@ -87,27 +87,21 @@ export class CameraControl {
     this.video.srcObject = null;
     this.active = false;
     this.tracked = false;
+    this.tooClose = false;
+    this.closeSince = null;
     this.fire = false;
     this.targetX = 0;
+  }
+
+  /** The latest body landmarks, or null when nobody is tracked. Used by the menu hand cursor. */
+  get body(): Landmark[] | null {
+    return this.tracked ? this.landmarks : null;
   }
 
   /** Makes the player's current position the centre. Called when a round starts. */
   calibrate(): void {
     if (this.reading) this.centerX = this.reading.centerX;
     this.targetX = 0;
-  }
-
-  /** True once after both hands were held up long enough. */
-  takeConfirm(): boolean {
-    const pulse = this.confirmPulse;
-    this.confirmPulse = false;
-    return pulse;
-  }
-
-  /** 0..1 progress of the "both hands up" hold, for on-screen feedback. */
-  get holdProgress(): number {
-    if (this.bothUpSince === null || !this.armed) return 0;
-    return Math.min(1, (performance.now() - this.bothUpSince) / (C.bodyControl.startHold * 1000));
   }
 
   /**
@@ -170,15 +164,20 @@ export class CameraControl {
     }
     this.fire = !!r && (r.leftHandUp || r.rightHandUp);
 
-    if (r && r.leftHandUp && r.rightHandUp) {
-      this.bothUpSince ??= now;
-      if (this.armed && now - this.bothUpSince >= cfg.startHold * 1000) {
-        this.confirmPulse = true;
-        this.armed = false;
+    // Too close: the shoulders fill so much of the picture that raised arms would leave it.
+    // The warning needs a short moment to appear and a clearly bigger step back to clear, so it does not flicker.
+    if (r) {
+      const limit = this.tooClose ? cfg.tooCloseClear : cfg.tooCloseWidth;
+      if (r.shoulderWidth > limit) {
+        this.closeSince ??= now;
+        if (now - this.closeSince >= cfg.tooCloseDelay * 1000) this.tooClose = true;
+      } else {
+        this.closeSince = null;
+        this.tooClose = false;
       }
-    } else {
-      this.bothUpSince = null;
-      this.armed = true; // hands must come down before the next confirm
+    } else if (!this.tracked) {
+      this.closeSince = null;
+      this.tooClose = false;
     }
 
     this.draw();
@@ -219,16 +218,16 @@ export class CameraControl {
     }
     ctx.restore();
 
-    // Steering marker along the bottom edge, and the hold bar along the top.
+    // Steering marker along the bottom edge.
     ctx.fillStyle = 'rgba(4, 5, 13, 0.55)';
     ctx.fillRect(0, h - h / 16, w, h / 16);
     ctx.fillStyle = this.tracked ? '#3aa0ff' : '#ff4d5a';
     const markerX = w / 2 + (this.targetX * w) / 2;
     ctx.fillRect(markerX - w / 40, h - h / 16, w / 20, h / 16);
-    const hold = this.holdProgress;
-    if (hold > 0) {
-      ctx.fillStyle = '#7dff6a';
-      ctx.fillRect(0, 0, w * hold, h / 20);
+    if (this.tooClose) {
+      ctx.strokeStyle = '#ff4d5a';
+      ctx.lineWidth = Math.max(6, w / 50);
+      ctx.strokeRect(0, 0, w, h);
     }
   }
 }

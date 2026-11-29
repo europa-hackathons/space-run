@@ -63,7 +63,7 @@ export class Input {
   read(): InputState {
     const left = this.keys.has('ArrowLeft') || this.keys.has('KeyA') || this.touch.left;
     const right = this.keys.has('ArrowRight') || this.keys.has('KeyD') || this.touch.right;
-    let confirm = this.keys.has('Enter') || this.confirmTap;
+    const confirm = this.keys.has('Enter') || this.confirmTap;
     this.confirmTap = false;
     let fire = this.keys.has('Space') || this.touch.fire;
     let targetX: number | null = null;
@@ -71,7 +71,6 @@ export class Input {
     if (cam?.active) {
       if (cam.tracked) targetX = cam.targetX;
       fire ||= cam.fire || this.autoFire;
-      confirm ||= cam.takeConfirm();
     }
     // Buttons win over the camera whenever they are pressed.
     return { moveX: (right ? 1 : 0) - (left ? 1 : 0), targetX, fire, confirm };

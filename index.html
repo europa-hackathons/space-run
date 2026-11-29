@@ -14,10 +14,12 @@
       <canvas id="scene"></canvas>
 
       <div id="hud" class="hidden">
-        <div class="hud-item"><span class="label" data-i18n="score">SCORE</span><span id="hud-score">0</span></div>
+        <div class="hud-item"><img id="hud-pilot" class="hud-pilot hidden" alt="" /><span class="label" data-i18n="score">SCORE</span><span id="hud-score">0</span></div>
         <div class="hud-item"><span class="label" data-i18n="time">TIME</span><span id="hud-time">90</span></div>
         <div class="hud-item"><span class="label" data-i18n="lives">LIVES</span><span id="hud-lives"></span></div>
       </div>
+      <div id="hud-record" class="record-line hidden">🏆 <span class="label" data-i18n="scoreToBeat">SCORE TO BEAT</span><b class="record-score">0</b></div>
+      <div id="record-banner" class="hidden" role="status">🏆 <span data-i18n="newTopRunner">NEW TOP RUNNER!</span></div>
 
       <div id="touch" class="hidden">
         <div class="touch-group">
@@ -30,6 +32,7 @@
       <div id="screen-start" class="screen">
         <h1>SPACE RUN</h1>
         <p class="sub" data-i18n="tagline">Dodge the asteroids. Shoot the aliens. Survive 90 seconds.</p>
+        <p class="record-line hidden">🏆 <span class="label" data-i18n="scoreToBeat">SCORE TO BEAT</span><b class="record-score">0</b><img class="record-pilot" alt="" /></p>
 
         <div class="mode btn-only">
           <p class="keys kb-only" data-i18n="keysKeyboard"></p>
@@ -45,22 +48,68 @@
           <ul class="moves">
             <li data-i18n="moveSteer"></li>
             <li data-i18n="moveFire"></li>
-            <li data-i18n="moveStart"></li>
+            <li data-i18n="movePoint"></li>
           </ul>
-          <p class="big-hint" data-i18n="handsToStart"></p>
-          <label class="option"><input type="checkbox" id="opt-autofire" /> <span data-i18n="autoFire">Auto-fire (just steer)</span></label>
-          <button class="cta secondary" id="btn-buttons" data-i18n="useButtons">Use buttons instead</button>
+          <button class="cta" data-confirm data-i18n="start">Start</button>
+          <div class="row">
+            <button class="cta secondary" id="btn-autofire" data-i18n="autoFireOff">Auto-fire: OFF</button>
+            <button class="cta secondary" id="btn-buttons" data-i18n="useButtons">Use buttons instead</button>
+          </div>
+        </div>
+        <div class="row">
+          <button class="cta alt" data-action="shop" data-i18n="shop">Shop</button>
+          <button class="cta new-player hidden" id="btn-new-player" data-action="newPlayer" data-i18n="newPlayer">New player</button>
+        </div>
+      </div>
+
+      <div id="screen-select" class="screen screen-clear hidden">
+        <h1 class="small" data-i18n="choosePilot">CHOOSE YOUR PILOT</h1>
+        <p class="sub cam-only" data-i18n="handHint"></p>
+        <div class="pilots">
+          <button class="pilot-card" data-action="pilot:nova"><img src="images/pilot-nova.png" alt="" /><span>NOVA</span></button>
+          <button class="pilot-card" data-action="pilot:bolt"><img src="images/pilot-bolt.png" alt="" /><span>BOLT</span></button>
+          <button class="pilot-card" data-action="pilot:zuri"><img src="images/pilot-zuri.png" alt="" /><span>ZURI</span></button>
         </div>
       </div>
 
       <div id="screen-results" class="screen hidden">
         <h1 id="results-title">ROUND OVER</h1>
+        <p id="results-record" class="top-runner hidden">🏆 <span data-i18n="newTopRunner">NEW TOP RUNNER!</span> 🏆</p>
         <p class="big"><span class="label" data-i18n="score">SCORE</span> <span id="results-score">0</span></p>
-        <p class="sub"><span class="label" data-i18n="best">BEST</span> <span id="results-best">0</span> <span id="results-new" class="hidden" data-i18n="newBest">· new best!</span></p>
-        <button class="cta btn-only" data-confirm>
-          <span class="kb-only" data-i18n="againKeyboard">Press Enter to play again</span><span class="touch-only" data-i18n="againTouch">Tap to play again</span>
-        </button>
-        <p class="big-hint cam-only" data-i18n="handsToRestart"></p>
+        <p class="record-line hidden">🏆 <span class="label" data-i18n="scoreToBeat">SCORE TO BEAT</span><b class="record-score">0</b><img class="record-pilot" alt="" /></p>
+        <p class="sub"><span class="label" data-i18n="points">POINTS</span> <span id="results-points">0</span> <span id="results-earned"></span></p>
+        <p class="sub cam-only" data-i18n="handHint"></p>
+        <div class="row">
+          <button class="cta" data-confirm data-i18n="playAgain">Play again</button>
+          <button class="cta alt" data-action="shop" data-i18n="shop">Shop</button>
+        </div>
+        <div class="row">
+          <button class="cta new-player" data-action="newPlayer" data-i18n="newPlayer">New player</button>
+          <button class="cta secondary" data-action="changePilot" data-i18n="changePilot">Change pilot</button>
+        </div>
+      </div>
+
+      <div id="screen-shop" class="screen hidden">
+        <h1 class="small" data-i18n="shop">SHOP</h1>
+        <p class="big-points"><span class="label" data-i18n="points">POINTS</span> <span id="shop-points">0</span></p>
+        <p class="sub cam-only" data-i18n="handHint"></p>
+        <div class="parts">
+          <button class="part-card" data-action="part:rapidFire"><span class="part-icon">⚡</span><b data-i18n="partRapidFire"></b><small data-i18n="partRapidFireInfo"></small><em data-part-state="rapidFire"></em></button>
+          <button class="part-card" data-action="part:shield"><span class="part-icon">🛡️</span><b data-i18n="partShield"></b><small data-i18n="partShieldInfo"></small><em data-part-state="shield"></em></button>
+          <button class="part-card" data-action="part:twinLasers"><span class="part-icon">✦✦</span><b data-i18n="partTwinLasers"></b><small data-i18n="partTwinLasersInfo"></small><em data-part-state="twinLasers"></em></button>
+          <button class="part-card" data-action="part:extraLife"><span class="part-icon">♥</span><b data-i18n="partExtraLife"></b><small data-i18n="partExtraLifeInfo"></small><em data-part-state="extraLife"></em></button>
+        </div>
+        <button class="cta secondary" data-action="back" data-i18n="back">Back</button>
+      </div>
+
+      <div id="dialog" class="screen dialog hidden" role="dialog" aria-modal="true">
+        <div class="dialog-box">
+          <p id="dialog-text" class="dialog-text"></p>
+          <div class="row">
+            <button class="cta" data-action="yes" data-i18n="yes">Yes</button>
+            <button class="cta alt" data-action="no" data-i18n="no">No</button>
+          </div>
+        </div>
       </div>
 
       <div id="paused" class="screen hidden">
@@ -73,7 +122,10 @@
         <button id="btn-language" class="lang" data-i18n="switchLanguage">🇸🇪 Svenska</button>
       </div>
 
+      <div id="too-close" class="hidden" role="status" data-i18n="tooClose"></div>
+
       <canvas id="cam-preview" class="hidden" aria-label="Camera view"></canvas>
+      <div id="hand-cursor" class="hidden" aria-hidden="true"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

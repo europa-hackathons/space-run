@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG as C } from './config';
-import { createGame, flightSpeed, score, setAssist, update, type GameState, type InputState } from './game';
+import { createGame, defaultLoadout, flightSpeed, score, setAssist, setLoadout, update, type GameState, type InputState } from './game';
 
 const idle: InputState = { moveX: 0, fire: false, confirm: false };
 const DT = 1 / 60;
@@ -214,5 +214,63 @@ describe('difficulty', () => {
     for (let t = 0; t < 3; t += DT) update(s, DT, idle, rng);
     expect(s.asteroids.length).toBeGreaterThanOrEqual(2);
     expect(s.aliens.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('loadout', () => {
+  const start = (loadout: Partial<ReturnType<typeof defaultLoadout>>) => {
+    const s = createGame(0, { ...defaultLoadout(), ...loadout });
+    update(s, DT, { ...idle, confirm: true }, rng);
+    s.asteroidTimer = 1e9;
+    s.alienTimer = 1e9;
+    return s;
+  };
+
+  it('starts a round with the loadout\'s lives', () => {
+    expect(start({ lives: 4 }).lives).toBe(4);
+  });
+
+  it('fires faster with a shorter cooldown', () => {
+    const s = start({ fireCooldown: C.shop.rapidFireCooldown });
+    for (let t = 0; t < 1; t += DT) update(s, DT, { ...idle, fire: true }, rng);
+    expect(s.bullets.length).toBeGreaterThanOrEqual(7);
+  });
+
+  it('fires two shots side by side with twin lasers', () => {
+    const s = start({ twinLasers: true });
+    update(s, DT, { ...idle, fire: true }, rng);
+    expect(s.bullets.map((b) => b.x).sort((a, b) => a - b)).toEqual([-C.shop.twinLaserOffset, C.shop.twinLaserOffset]);
+    expect(s.events.filter((e) => e.type === 'fired')).toHaveLength(1);
+  });
+
+  it('the shield absorbs the first hit only', () => {
+    const s = start({ shield: true });
+    s.asteroids.push(asteroid(0, 40));
+    for (let i = 0; i < 5; i++) update(s, DT, idle, rng);
+    expect(s.lives).toBe(C.startLives);
+    expect(s.shield).toBe(false);
+    for (let t = 0; t < C.invulnSeconds; t += DT) update(s, DT, idle, rng);
+    s.asteroids.push(asteroid(0, 40));
+    for (let i = 0; i < 5; i++) update(s, DT, idle, rng);
+    expect(s.lives).toBe(C.startLives - 1);
+  });
+
+  it('recharges the shield and keeps the loadout for the next round', () => {
+    const s = start({ shield: true, lives: 4 });
+    s.shield = false;
+    s.elapsed = C.roundSeconds;
+    update(s, DT, idle, rng);
+    update(s, DT, { ...idle, confirm: true }, rng);
+    expect(s.phase).toBe('playing');
+    expect(s.shield).toBe(true);
+    expect(s.lives).toBe(4);
+  });
+
+  it('a loadout changed between rounds applies to the next round', () => {
+    const s = createGame();
+    setLoadout(s, { ...defaultLoadout(), lives: 4, twinLasers: true });
+    update(s, DT, { ...idle, confirm: true }, rng);
+    expect(s.lives).toBe(4);
+    expect(s.loadout.twinLasers).toBe(true);
   });
 });

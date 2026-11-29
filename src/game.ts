@@ -9,6 +9,18 @@ export interface InputState {
   confirm: boolean; // start or restart
 }
 
+/** What the ship starts each round with. Upgrades bought in the shop change it. */
+export interface Loadout {
+  lives: number;
+  fireCooldown: number;
+  twinLasers: boolean;
+  shield: boolean;
+}
+
+export function defaultLoadout(): Loadout {
+  return { lives: C.startLives, fireCooldown: C.fireCooldown, twinLasers: false, shield: false };
+}
+
 export type Phase = 'start' | 'playing' | 'results';
 
 export interface Asteroid {
@@ -40,7 +52,8 @@ export type GameEvent =
   | { type: 'alienDestroyed'; x: number; z: number }
   | { type: 'shipHit'; x: number; z: number }
   | { type: 'bulletBlocked'; x: number; z: number }
-  | { type: 'fired'; x: number; z: number };
+  | { type: 'fired'; x: number; z: number }
+  | { type: 'shieldBroken'; x: number; z: number };
 
 export interface GameState {
   phase: Phase;
@@ -51,6 +64,9 @@ export interface GameState {
   moveX: number;
   invuln: number;
   fireCooldown: number;
+  loadout: Loadout;
+  /** True while the shield can still absorb a hit this round. */
+  shield: boolean;
   asteroids: Asteroid[];
   aliens: Alien[];
   bullets: Bullet[];
@@ -72,22 +88,33 @@ export type Rng = () => number;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** Sets what the ship starts the next round with. Does not change a round in progress. */
+export function setLoadout(s: GameState, loadout: Loadout): void {
+  s.loadout = loadout;
+  if (s.phase !== 'playing') {
+    s.lives = loadout.lives;
+    s.shield = loadout.shield;
+  }
+}
+
 /** Sets how forgiving the game is. Takes effect immediately and is kept across rounds. */
 export function setAssist(s: GameState, speedScale: number, hitScale: number): void {
   s.speedScale = speedScale;
   s.hitScale = hitScale;
 }
 
-export function createGame(best = 0): GameState {
+export function createGame(best = 0, loadout: Loadout = defaultLoadout()): GameState {
   return {
     phase: 'start',
     elapsed: 0,
     kills: 0,
-    lives: C.startLives,
+    lives: loadout.lives,
     shipX: 0,
     moveX: 0,
     invuln: 0,
     fireCooldown: 0,
+    loadout,
+    shield: loadout.shield,
     asteroids: [],
     aliens: [],
     bullets: [],
@@ -120,7 +147,7 @@ export function flightSpeed(s: GameState): number {
 }
 
 function startRound(s: GameState): void {
-  const fresh = createGame(s.best);
+  const fresh = createGame(s.best, s.loadout);
   Object.assign(s, fresh, { phase: 'playing', prevConfirm: true, speedScale: s.speedScale, hitScale: s.hitScale });
 }
 
@@ -170,8 +197,13 @@ function touchesShip(s: GameState, o: { x: number; z: number; radius: number }, 
 }
 
 function hitShip(s: GameState, x: number): void {
-  s.lives -= 1;
   s.invuln = C.invulnSeconds;
+  if (s.shield) {
+    s.shield = false;
+    s.events.push({ type: 'shieldBroken', x, z: 0 });
+    return;
+  }
+  s.lives -= 1;
   s.events.push({ type: 'shipHit', x, z: 0 });
 }
 
@@ -202,8 +234,9 @@ export function update(s: GameState, dt: number, input: InputState, rng: Rng = M
   s.invuln = Math.max(0, s.invuln - dt);
   s.fireCooldown = Math.max(0, s.fireCooldown - dt);
   if (input.fire && s.fireCooldown === 0) {
-    s.fireCooldown = C.fireCooldown;
-    s.bullets.push({ id: s.nextId++, x: s.shipX, z: C.shipDepth });
+    s.fireCooldown = s.loadout.fireCooldown;
+    const offsets = s.loadout.twinLasers ? [-C.shop.twinLaserOffset, C.shop.twinLaserOffset] : [0];
+    for (const dx of offsets) s.bullets.push({ id: s.nextId++, x: s.shipX + dx, z: C.shipDepth });
     s.events.push({ type: 'fired', x: s.shipX, z: C.shipDepth });
   }
 
