@@ -90,6 +90,8 @@ const menu = new Menu({
     Object.assign(profile, newProfile());
     applyProfile();
     // Straight to the pilot line-up: the next thing a new player does is choose who to be.
+    // Going via the start screen makes Back from there lead to the start screen, not the old player's results.
+    menu.show('start');
     menu.show('select');
   },
 });

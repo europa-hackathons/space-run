@@ -51,8 +51,9 @@ export class Menu {
   private ignored: HTMLElement | null | undefined = null;
   private readonly dwell = new Dwell<HTMLElement>();
   private hovered: HTMLElement | null = null;
-  /** Where "Back" in the shop leads: the screen the shop was opened from. */
+  /** Where "Back" leads from the shop and from pilot select: the screen each was opened from. */
   private shopReturn: Screen = 'results';
+  private selectReturn: Screen = 'start';
   private readonly cursorEl = $('hand-cursor');
 
   constructor(private readonly host: MenuHost) {
@@ -70,6 +71,8 @@ export class Menu {
   }
 
   show(screen: Screen): void {
+    // Remember where pilot select was opened from, so Back returns there.
+    if (screen === 'select' && (this.screen === 'start' || this.screen === 'results')) this.selectReturn = this.screen;
     this.screen = screen;
     this.closeDialog();
     for (const [name, id] of Object.entries(SCREEN_IDS)) $(id).classList.toggle('hidden', name !== screen);
@@ -139,7 +142,7 @@ export class Menu {
       if (this.screen !== 'shop') this.shopReturn = this.screen;
       this.show('shop');
     } else if (kind === 'back') {
-      this.show(this.shopReturn);
+      this.show(this.screen === 'select' ? this.selectReturn : this.shopReturn);
     } else if (kind === 'changePilot') {
       this.show('select');
     } else if (kind === 'newPlayer') {

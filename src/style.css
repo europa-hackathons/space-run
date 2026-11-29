@@ -741,3 +741,12 @@ body:not([data-phase='playing']) #hud-record {
   max-width: 100%;
   font-size: clamp(26px, min(9vmin, 7.2vw), 96px);
 }
+
+#screen-select > .cta {
+  margin-top: 0;
+}
+
+/* The start screen never shows the previous round's score bar. */
+body[data-screen='start'] #hud {
+  display: none !important;
+}
