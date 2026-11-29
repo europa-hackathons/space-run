@@ -750,3 +750,120 @@ body:not([data-phase='playing']) #hud-record {
 body[data-screen='start'] #hud {
   display: none !important;
 }
+
+/* ---------- Phones ---------- */
+/* Held upright: cover everything and ask the player to turn the phone. */
+#rotate {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4vmin;
+  padding: 24px;
+  text-align: center;
+  font-size: clamp(20px, 6vmin, 40px);
+  font-weight: 700;
+  background: var(--bg);
+}
+
+body.held-upright #rotate {
+  display: flex;
+}
+
+#rotate p {
+  margin: 0;
+}
+
+.rotate-icon {
+  font-size: 22vmin;
+  animation: turn-phone 2s ease-in-out infinite;
+}
+
+@keyframes turn-phone {
+  0%, 25% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(-90deg); }
+}
+
+/* Small screens: the camera preview is smaller in menus and gives way to a slim bar during play. */
+body.compact #cam-preview {
+  width: 22vmin;
+}
+
+body.compact[data-phase='start'] #cam-preview,
+body.compact[data-phase='results'] #cam-preview,
+body.compact.is-paused #cam-preview {
+  width: 34vmin;
+}
+
+#cam-preview.slimmed {
+  display: none;
+}
+
+/* Shows where the game thinks the player is, and whether it can see them, without covering the ship. */
+#steer-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 6px);
+  transform: translateX(-50%);
+  width: min(46vw, 320px);
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(232, 238, 255, 0.22);
+  z-index: 5;
+  pointer-events: none;
+}
+
+#steer-dot {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: #7dff6a;
+  box-shadow: 0 0 10px rgba(125, 255, 106, 0.8);
+}
+
+#steer-bar.lost #steer-dot {
+  background: var(--danger);
+  box-shadow: 0 0 10px rgba(255, 77, 90, 0.8);
+}
+
+/* Short landscape screens: tighten the menus so everything fits without scrolling. */
+@media (max-height: 480px) {
+  .screen {
+    gap: 1.6vmin;
+    padding: 10px 16px;
+  }
+
+  .moves {
+    font-size: clamp(12px, 3vmin, 18px);
+    gap: 0.4vmin;
+  }
+
+  .cta,
+  body.mode-camera .cta {
+    padding: 0.5em 1.2em;
+    font-size: clamp(13px, 3.6vmin, 20px);
+    margin-top: 0;
+  }
+
+  .part-card small {
+    display: none;
+  }
+
+  .part-icon {
+    font-size: clamp(20px, 7vmin, 36px);
+  }
+
+  .screen-clear {
+    padding-block: 12px 8px;
+  }
+
+  #screen-select .pilots {
+    margin-block: 4px;
+  }
+}

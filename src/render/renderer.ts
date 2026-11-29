@@ -34,6 +34,7 @@ export class Renderer {
   private readonly shield: THREE.Mesh;
   private readonly show = new THREE.Group();
   private showing = false;
+  private sizedFor = '';
   private frames: CardFrame[] = [];
   private readonly partMaterials = new Map<string, THREE.Material>();
   private readonly stars: THREE.Points;
@@ -200,6 +201,7 @@ export class Renderer {
   resize(): void {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
+    this.sizedFor = `${w}x${h}`;
     this.gl.setSize(w, h, false);
     const aspect = w / h;
     this.camera.aspect = aspect;
@@ -241,6 +243,8 @@ export class Renderer {
   }
 
   render(s: GameState, dt: number): void {
+    // Phones can report a rotation before the page has its new shape, so check the real size every frame.
+    if (`${this.canvas.clientWidth}x${this.canvas.clientHeight}` !== this.sizedFor) this.resize();
     this.t += dt;
     const playing = s.phase === 'playing';
     const speed = playing ? flightSpeed(s) : C.flightSpeedStart * (s.phase === 'start' ? 0.6 : 0.25);

@@ -107,6 +107,27 @@ const cameraButton = document.getElementById('btn-camera') as HTMLButtonElement;
 const cameraStatus = document.getElementById('camera-status')!;
 const autoFireButton = document.getElementById('btn-autofire') as HTMLButtonElement;
 const tooCloseBanner = document.getElementById('too-close')!;
+const steerBar = document.getElementById('steer-bar')!;
+const steerDot = document.getElementById('steer-dot')!;
+
+/** Phones are played sideways. Where the browser allows it, go fullscreen and lock the screen that way. */
+function lockLandscape(): void {
+  if (!input.isTouch || document.fullscreenElement) return;
+  const root = document.documentElement;
+  const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+  // Both calls are refused on some phones (iPhones cannot lock at all); the "turn your phone" screen covers those.
+  root.requestFullscreen?.({ navigationUI: 'hide' })
+    .then(() => orientation.lock?.('landscape'))
+    .catch(() => {});
+}
+document.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('button')) lockLandscape();
+});
+
+/** True on a phone held upright: the game waits until it is turned sideways. */
+const heldUpright = () => input.isTouch && window.innerHeight > window.innerWidth;
+/** Small screens have no room for the camera preview during play. */
+const compactScreen = () => Math.min(window.innerWidth, window.innerHeight) < 560;
 let autoFire = false;
 
 function useButtons(): void {
@@ -184,9 +205,12 @@ function frame(now: number): void {
   menu.updateCursor(camera.active && state.phase !== 'playing' ? camera.body : null, dt);
 
   // In camera mode, pause while nobody is in view.
-  const paused = camera.active && state.phase === 'playing' && !camera.tracked;
-  document.body.classList.toggle('is-paused', paused);
-  document.getElementById('paused')!.classList.toggle('hidden', !paused);
+  const upright = heldUpright();
+  document.body.classList.toggle('held-upright', upright);
+  const lost = camera.active && state.phase === 'playing' && !camera.tracked;
+  const paused = lost || (upright && state.phase === 'playing');
+  document.body.classList.toggle('is-paused', lost);
+  document.getElementById('paused')!.classList.toggle('hidden', !lost);
   if (!paused) {
     update(state, dt, inp);
     for (const e of state.events) {
@@ -202,9 +226,20 @@ function frame(now: number): void {
   // Sounds that follow the state of the game rather than a single event.
   if (state.phase !== 'playing') turns.reset();
   else if (!paused && turns.update(state.moveX, dt)) sfx.turn();
-  if (paused && !wasPaused) sfx.play('player-lost');
-  wasPaused = paused;
-  tooCloseBanner.classList.toggle('hidden', !(camera.active && camera.tooClose));
+  if (lost && !wasPaused) sfx.play('player-lost');
+  wasPaused = lost;
+  const tooClose = camera.active && camera.tooClose;
+  tooCloseBanner.classList.toggle('hidden', !tooClose);
+  // On small screens the camera preview would cover the ship, so during play it gives way to a slim
+  // steering bar. The preview comes back whenever the player needs to see themselves.
+  const slim = camera.active && compactScreen() && state.phase === 'playing' && !lost && !tooClose;
+  document.body.classList.toggle('compact', compactScreen());
+  preview.classList.toggle('slimmed', slim);
+  steerBar.classList.toggle('hidden', !slim);
+  if (slim) {
+    steerDot.style.left = `${50 + camera.targetX * 46}%`;
+    steerBar.classList.toggle('lost', !camera.tracked);
+  }
   const second = Math.ceil(timeLeft(state));
   if (state.phase === 'playing' && second !== lastSecond && second <= 10 && second > 0) sfx.play('countdown');
   lastSecond = second;

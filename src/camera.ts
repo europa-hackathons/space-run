@@ -186,6 +186,13 @@ export class CameraControl {
   /** Mirrored camera view with the tracked body drawn on top, so players see what the game sees. */
   private draw(): void {
     const { ctx, preview } = this;
+    // A phone's camera swaps width and height when the phone is turned. Follow it, or the picture stretches.
+    const vw = this.video.videoWidth;
+    const vh = this.video.videoHeight;
+    if (vw && vh && (preview.width !== vw || preview.height !== vh)) {
+      preview.width = vw;
+      preview.height = vh;
+    }
     const w = preview.width;
     const h = preview.height;
     ctx.save();
