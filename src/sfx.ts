@@ -2,6 +2,13 @@
 const SOUNDS = {
   fire: 0.25,
   'alien-destroyed': 0.6,
+  'explosion-1': 0.7,
+  'explosion-2': 0.7,
+  'explosion-3': 0.7,
+  'explosion-4': 0.7,
+  'turn-1': 0.32,
+  'turn-2': 0.32,
+  'turn-3': 0.32,
   'ship-hit': 0.85,
   'bullet-blocked': 0.3,
   'round-start': 0.8,
@@ -68,16 +75,42 @@ export class Sfx {
     if (this.master) this.master.gain.value = muted ? 0 : 1;
   }
 
-  /** Plays a one-shot sound. Several can overlap. */
-  play(name: SoundName, volume = 1): void {
+  /** Plays a one-shot sound. Several can overlap. Returns false when the sound is not loaded. */
+  play(name: SoundName, volume = 1): boolean {
     const buffer = this.buffers.get(name);
-    if (!this.ctx || !this.master || !buffer) return;
+    if (!this.ctx || !this.master || !buffer) return false;
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     const gain = this.ctx.createGain();
     gain.gain.value = SOUNDS[name] * volume;
     source.connect(gain).connect(this.master);
     source.start();
+    return true;
+  }
+
+  private explosionTurn = 0;
+
+  /**
+   * An alien blowing up. Each one uses the next explosion in the set, so a run of kills does not repeat
+   * the same sound. Falls back to the simple pop if the set is missing.
+   */
+  explosion(): void {
+    const set: SoundName[] = ['explosion-1', 'explosion-2', 'explosion-3', 'explosion-4'];
+    for (let i = 0; i < set.length; i++) {
+      const name = set[this.explosionTurn++ % set.length];
+      if (this.play(name)) return;
+    }
+    this.play('alien-destroyed');
+  }
+
+  private turnCount = 0;
+
+  /** The ship starting a manoeuvre: a whoosh, rotating through the set. */
+  turn(): void {
+    const set: SoundName[] = ['turn-1', 'turn-2', 'turn-3'];
+    for (let i = 0; i < set.length; i++) {
+      if (this.play(set[this.turnCount++ % set.length])) return;
+    }
   }
 
   /** Turns a looping sound on or off, with a short fade. */

@@ -12,6 +12,7 @@ import { loadModels } from './render/models';
 import { Renderer } from './render/renderer';
 import { afterRound, beats, dayOf, loadRecord, saveRecord } from './record';
 import { Sfx } from './sfx';
+import { TurnDetector } from './turn';
 
 initLanguage();
 
@@ -95,7 +96,7 @@ const menu = new Menu({
 applyProfile();
 menu.refresh();
 
-if (import.meta.env.DEV) Object.assign(window, { game: state, music, profile, menu });
+if (import.meta.env.DEV) Object.assign(window, { game: state, music, sfx, profile, menu });
 
 // Camera mode: the player steers with their body in front of a webcam.
 const preview = document.getElementById('cam-preview') as HTMLCanvasElement;
@@ -151,6 +152,7 @@ let last = performance.now();
 let phase = state.phase;
 let resultsAt = 0;
 let wasPaused = false;
+const turns = new TurnDetector();
 let lastSecond = -1;
 
 function frame(now: number): void {
@@ -187,7 +189,7 @@ function frame(now: number): void {
     update(state, dt, inp);
     for (const e of state.events) {
       if (e.type === 'fired') sfx.play('fire');
-      else if (e.type === 'alienDestroyed') sfx.play('alien-destroyed');
+      else if (e.type === 'alienDestroyed') sfx.explosion();
       else if (e.type === 'shipHit') sfx.play('ship-hit');
       else if (e.type === 'shieldBroken') sfx.play('shield-break');
       else sfx.play('bullet-blocked');
@@ -196,6 +198,8 @@ function frame(now: number): void {
   music.hold(paused);
 
   // Sounds that follow the state of the game rather than a single event.
+  if (state.phase !== 'playing') turns.reset();
+  else if (!paused && turns.update(state.moveX, dt)) sfx.turn();
   if (paused && !wasPaused) sfx.play('player-lost');
   wasPaused = paused;
   tooCloseBanner.classList.toggle('hidden', !(camera.active && camera.tooClose));
